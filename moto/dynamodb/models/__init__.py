@@ -604,15 +604,13 @@ class DynamoDBBackend(BaseBackend, TaggableResourcesMixin):
     def transact_write_items(self, transact_items: list[dict[str, Any]]) -> None:
         if len(transact_items) > 100:
             raise TooManyTransactionsException()
-        # Create a backup in case any of the transactions fail
-        original_table_state: dict[str, Table] = {}
-        for item in transact_items:
-            _, op = next(iter(item.items()))
-            table_name = op.get("TableName")
-            if table_name and table_name in self.tables:
-                original_table_state[table_name] = copy.deepcopy(
-                    self.tables[table_name]
-                )
+        # Back up only what the transaction can change: the items it names and the
+        # tables' stream records. Copying whole tables made every transaction cost
+        # as much as the size of its tables.
+        backup = self._transact_write_backup(transact_items)
+
+        def rollback() -> None:
+            self._transact_write_rollback(backup)
 
         target_items: set[tuple[str, str]] = set()
 
@@ -700,8 +698,7 @@ class DynamoDBBackend(BaseBackend, TaggableResourcesMixin):
                 errors.append((None, None, None))
             except (MultipleTransactionsException, MockValidationException):
                 # Rollback to the original state, and reraise the error
-                for table_name in original_table_state:
-                    self.tables[table_name] = original_table_state[table_name]
+                rollback()
                 raise
             except ConditionalCheckFailed as e:
                 errors.append(("ConditionalCheckFailed", str(e.message), original_item))  # type: ignore
@@ -711,9 +708,70 @@ class DynamoDBBackend(BaseBackend, TaggableResourcesMixin):
 
         if any(code is not None for code, _, _ in errors):
             # Rollback to the original state, and reraise the errors
-            for table_name in original_table_state:
-                self.tables[table_name] = original_table_state[table_name]
+            rollback()
             raise TransactionCanceledException(errors)
+
+    def _transact_write_backup(
+        self, transact_items: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        """The state a failed transaction must restore: a copy of each item it names
+        (None when the item does not exist), and each table's stream records."""
+        items: dict[tuple[str, Any, Any], Item | None] = {}
+        streams: dict[str, tuple[Any, list[Any], int]] = {}
+        for transact_item in transact_items:
+            try:
+                op_type, op = next(iter(transact_item.items()))
+                table_name = op["TableName"]
+                table = self.tables[table_name]
+                attrs = op["Item"] if op_type == "Put" else op["Key"]
+                hash_value = DynamoType(attrs[table.hash_key_attr])
+                range_value = (
+                    DynamoType(attrs[table.range_key_attr])
+                    if table.range_key_attr is not None
+                    else None
+                )
+            except (KeyError, TypeError, AttributeError, StopIteration):
+                # An operation without a usable table or key writes nothing
+                continue
+            key = (table_name, hash_value, range_value)
+            if key not in items:
+                current = self._transact_get(table, hash_value, range_value)
+                # Update changes an item in place, so keep a copy, not a reference
+                items[key] = copy.deepcopy(current)
+            if table_name not in streams and table.stream_shard is not None:
+                shard = table.stream_shard
+                streams[table_name] = (shard, shard.items, len(shard.items))
+        return {"items": items, "streams": streams}
+
+    @staticmethod
+    def _transact_get(
+        table: Table, hash_value: DynamoType, range_value: DynamoType | None
+    ) -> Item | None:
+        if range_value is not None:
+            return table.items.get(hash_value, {}).get(range_value)  # type: ignore[union-attr]
+        return table.items.get(hash_value)  # type: ignore[return-value]
+
+    def _transact_write_rollback(self, backup: dict[str, Any]) -> None:
+        for (table_name, hash_value, range_value), item in backup["items"].items():
+            table = self.tables.get(table_name)
+            if table is None:
+                continue
+            if range_value is None:
+                if item is None:
+                    table.items.pop(hash_value, None)
+                else:
+                    table.items[hash_value] = item  # type: ignore[assignment]
+                continue
+            if item is not None:
+                table.items[hash_value][range_value] = item
+            elif hash_value in table.items:
+                table.items[hash_value].pop(range_value, None)  # type: ignore[union-attr]
+                if not table.items[hash_value]:
+                    del table.items[hash_value]
+        for shard, records, length in backup["streams"].values():
+            # Drop the records the transaction added, also if a synchronous event
+            # source mapping replaced the list after sending it
+            shard.items = records[:length]
 
     def describe_continuous_backups(self, table_name: str) -> dict[str, Any]:
         try:
