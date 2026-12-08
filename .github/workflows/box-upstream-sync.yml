@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   sync:
-    if: github.repository == 'jamesbroadhead/moto'
+    if: github.repository == 'taktile-oss/moto'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
