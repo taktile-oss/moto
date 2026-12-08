@@ -80,6 +80,7 @@ jobs:
         if: always() && steps.merge.outputs.behind != '0' && (steps.merge.outputs.result == 'conflict' || steps.test.outcome == 'failure')
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           RESULT: ${{ steps.merge.outputs.result }}
           CONFLICTS: ${{ steps.merge.outputs.conflicts }}
           SERVICES: ${{ steps.merge.outputs.services }}
