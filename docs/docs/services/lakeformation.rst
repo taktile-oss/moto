@@ -15,6 +15,7 @@ lakeformation
 |start-h3| Implemented features for this service |end-h3|
 
 - [X] add_lf_tags_to_resource
+- [ ] analyze_access
 - [ ] assume_decorated_role_with_saml
 - [ ] attach_rls_policy
 - [X] batch_grant_permissions
@@ -44,6 +45,7 @@ lakeformation
 - [ ] get_data_lake_principal
 - [X] get_data_lake_settings
 - [ ] get_effective_permissions_for_path
+- [ ] get_glue_function_session_context
 - [X] get_lf_tag
 - [ ] get_lf_tag_expression
 - [ ] get_query_state
@@ -52,6 +54,7 @@ lakeformation
 - [ ] get_rls_policy
 - [ ] get_table_objects
 - [ ] get_temporary_data_location_credentials
+- [ ] get_temporary_glue_function_credentials
 - [ ] get_temporary_glue_partition_credentials
 - [ ] get_temporary_glue_table_credentials
 - [ ] get_work_unit_results

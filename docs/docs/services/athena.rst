@@ -24,12 +24,14 @@ athena
 - [ ] create_notebook
 - [X] create_prepared_statement
 - [ ] create_presigned_notebook_url
+- [ ] create_system_table_configuration
 - [X] create_work_group
 - [ ] delete_capacity_reservation
 - [ ] delete_data_catalog
 - [ ] delete_named_query
 - [ ] delete_notebook
 - [ ] delete_prepared_statement
+- [ ] delete_system_table_configuration
 - [X] delete_work_group
 - [ ] export_notebook
 - [ ] get_calculation_execution
@@ -43,6 +45,7 @@ athena
 - [ ] get_notebook_metadata
 - [X] get_prepared_statement
 - [X] get_query_execution
+- [ ] get_query_result_stream
 - [X] get_query_results
   
 Queries are not executed by Moto, so this call will always return 0 rows by default.
@@ -101,6 +104,7 @@ A query that cannot run ends FAILED, with the reason in StateChangeReason. Table
 - [ ] get_session
 - [ ] get_session_endpoint
 - [ ] get_session_status
+- [ ] get_system_table_configuration
 - [X] get_table_metadata
 - [X] get_work_group
 - [ ] import_notebook
@@ -117,6 +121,7 @@ A query that cannot run ends FAILED, with the reason in StateChangeReason. Table
 - [ ] list_prepared_statements
 - [X] list_query_executions
 - [ ] list_sessions
+- [ ] list_system_table_statuses
 - [X] list_table_metadata
 - [X] list_tags_for_resource
 - [X] list_work_groups
@@ -135,5 +140,6 @@ A query that cannot run ends FAILED, with the reason in StateChangeReason. Table
 - [ ] update_notebook
 - [ ] update_notebook_metadata
 - [ ] update_prepared_statement
+- [ ] update_system_table_configuration
 - [ ] update_work_group
 

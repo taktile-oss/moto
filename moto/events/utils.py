@@ -1,5 +1,8 @@
 import json
+from datetime import datetime
 from typing import TYPE_CHECKING, Any, TypedDict
+
+from moto.core.utils import iso_8601_datetime_without_milliseconds, unix_time
 
 if TYPE_CHECKING:
     from typing_extensions import Any, Required
@@ -14,13 +17,13 @@ EventMessageType = TypedDict(
         "detail-type": "Required[str | list[str]]",
         "source": "Required[str | list[str]]",
         "account": str,
-        # support float type for internal use of moto.
-        "time": "str | float",
+        # support datetime type for internal use of moto.
+        "time": "str | datetime",
         "replay-name": str,
         "region": str,
         "resources": list[str],
         "detail": "Required[dict[str, Any]]",
-        "ingestion-time": float,
+        "ingestion-time": datetime,
     },
     total=False,
 )
@@ -69,6 +72,15 @@ _BASE_EVENT_MESSAGE: EventMessageType = {
 }
 
 
+class JSONEventSerializer(json.JSONEncoder):
+    """JSON encoder for event messages, which may contain datetime values."""
+
+    def default(self, o: Any) -> Any:
+        if isinstance(o, datetime):
+            return iso_8601_datetime_without_milliseconds(o)
+        return super().default(o)
+
+
 class EventTemplateParser:
     DEFAULT_EVENT_INPUT_TEMPLATE = '{"version": "0", "id": "<id>", "detail-type": "<detail-type>", "source": "<source>", "account": "<account>", "time": <time>, "region": "<region>", "resources": <resources>, "detail": <detail>}'
     DEFAULT_EVENT_INPUT_PATHS_MAP = {
@@ -85,7 +97,9 @@ class EventTemplateParser:
     @staticmethod
     def _stringify(result: Any) -> str:  # type: ignore[misc]
         if isinstance(result, dict):
-            result = json.dumps(result)
+            result = json.dumps(result, cls=JSONEventSerializer)
+        elif isinstance(result, datetime):
+            result = iso_8601_datetime_without_milliseconds(result)
         elif isinstance(result, list):
             result = json.dumps([EventTemplateParser._stringify(x) for x in result])
         elif isinstance(result, (int, float)):
@@ -110,7 +124,12 @@ class EventTemplateParser:
             matches = input_expr.find(event)
             values[input_path] = matches[0].value if matches else None
         values["aws.events.event.json"] = event
-        values["aws.events.event.ingestion-time"] = event.get("ingestion-time")
+        ingestion_time = event.get("ingestion-time")
+        values["aws.events.event.ingestion-time"] = (
+            unix_time(ingestion_time)
+            if isinstance(ingestion_time, datetime)
+            else ingestion_time
+        )
 
         def text_of(value: Any) -> str:
             if value is None:
@@ -139,7 +158,7 @@ class EventTemplateParser:
                         out.append(json.dumps(text_of(value))[1:-1])
                     else:
                         # A bare placeholder takes the value as JSON; a missing value is null.
-                        out.append(json.dumps(value))
+                        out.append(json.dumps(value, cls=JSONEventSerializer))
                     i = end + 1
                     continue
             elif char == "\\" and in_string:

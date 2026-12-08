@@ -9,8 +9,9 @@ from typing import Any
 
 from moto import settings
 from moto.athena.exceptions import (
-    InvalidArgumentException,
+    InvalidRequestException,
     MetadataException,
+    QueryExecutionNotFound,
     QueryStillRunning,
 )
 from moto.core.base_backend import BackendDict, BaseBackend
@@ -616,6 +617,8 @@ class AthenaBackend(BaseBackend, TaggableResourcesMixin):
             self._store_query_result_in_s3(exec_id)
 
     def get_query_execution(self, exec_id: str) -> Execution:
+        if exec_id not in self.executions:
+            raise QueryExecutionNotFound(exec_id=exec_id)
         execution = self.executions[exec_id]
         execution.advance()
         return execution
@@ -721,6 +724,8 @@ class AthenaBackend(BaseBackend, TaggableResourcesMixin):
             pass
 
     def stop_query_execution(self, exec_id: str) -> None:
+        if exec_id not in self.executions:
+            raise QueryExecutionNotFound(exec_id=exec_id)
         execution = self.executions[exec_id]
         execution.status = "CANCELLED"
 
@@ -746,7 +751,7 @@ class AthenaBackend(BaseBackend, TaggableResourcesMixin):
 
     def update_capacity_reservation(self, name: str, target_dpus: int) -> None:
         if name not in self.capacity_reservations:
-            raise InvalidArgumentException("Capacity Reservation does not exist")
+            raise InvalidRequestException("Capacity Reservation does not exist")
 
         self.capacity_reservations[name].target_dpus = target_dpus
 
