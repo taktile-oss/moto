@@ -89,6 +89,7 @@ class LambdaResponse(BaseResponse):
                 "StatusCode": status_code,
                 "FunctionError": response_headers.get("x-amz-function-error"),
                 "LogResult": response_headers.get("x-amz-log-result"),
+                "ExecutedVersion": response_headers.get("x-amz-executed-version"),
                 "Payload": payload,
             }
             return ActionResult(result)
