@@ -10,8 +10,9 @@ read its `README.md` and `AGENTS.md`). Agents maintain it; people review. Everyt
   `.github/workflows/e2e-box.yaml`), so its history must stay reachable: merge into it, never rebase or
   force-push it.
 - Do each change on a branch off `box-fixes`, then merge it in with a merge commit.
-- Remotes: `fork` is this repo (push here); `origin` is getmoto/moto. Never push to getmoto/moto or open an
-  upstream pull request.
+- Remotes: `fork` is this repo (push here); `origin` is getmoto/moto. Never push to getmoto/moto, and open no
+  upstream pull request, issue or comment unless a person asks for it. The plan for upstream pull requests is
+  in `UPSTREAMING.md`.
 
 ## Making a change
 
